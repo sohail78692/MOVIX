@@ -81,7 +81,11 @@ export function Controls({ videoRef, containerRef }: ControlsProps) {
     setShowChapters,
     chapters,
     audioTracks,
+    selectedAudioTrack,
     setShowAudioTracks,
+    setShowSubtitlesModal,
+    selectedSubtitleTrack,
+    availableSubtitleTracks,
     setShowSleepTimer,
     sleepTimerEndTime,
     isLocked,
@@ -322,10 +326,10 @@ export function Controls({ videoRef, containerRef }: ControlsProps) {
                 {/* Subtitles */}
                 <Tooltip content="Subtitles (C)">
                   <button
-                    onClick={() => setShowSettings(true, 'subtitles')}
+                    onClick={() => setShowSubtitlesModal(true)}
                     className={cn(
                       'p-2 rounded-lg hover:bg-white/10 transition-colors hidden sm:block',
-                      subtitles.length > 0 && 'text-primary-500'
+                      (selectedSubtitleTrack !== 'none' || subtitles.length > 0 || availableSubtitleTracks.length > 0) && 'text-primary-500 bg-white/5'
                     )}
                   >
                     <Subtitles className="w-5 h-5" />
@@ -467,7 +471,7 @@ export function Controls({ videoRef, containerRef }: ControlsProps) {
                     onClick={() => setShowAudioTracks(true)}
                     className={cn(
                       'p-2 rounded-lg hover:bg-white/10 transition-colors hidden sm:block',
-                      audioTracks.length > 1 && 'text-primary-500'
+                      (audioTracks.length > 0 || selectedAudioTrack !== 0) && 'text-primary-500 bg-white/5'
                     )}
                   >
                     <Music2 className="w-5 h-5" />

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { MediaFile, Subtitle, VideoEffects, Settings, AspectRatio, RecentFile, EqualizerState, Chapter, AudioTrack } from '@/types';
+import { MediaFile, Subtitle, VideoEffects, Settings, AspectRatio, RecentFile, EqualizerState, Chapter, AudioTrack, SubtitleTrackInfo } from '@/types';
 import { generateId, shuffleArray, isVideoFile } from '@/utils/helpers';
 
 interface PlayerStore {
@@ -38,6 +38,9 @@ interface PlayerStore {
   subtitleDelay: number;
   currentSubtitle: Subtitle | null;
   showSubtitles: boolean;
+  showSubtitlesModal: boolean;
+  selectedSubtitleTrack: string;
+  availableSubtitleTracks: SubtitleTrackInfo[];
 
   // Audio
   audioDelay: number;
@@ -120,6 +123,9 @@ interface PlayerStore {
   setCurrentSubtitle: (subtitle: Subtitle | null) => void;
   clearSubtitles: () => void;
   toggleSubtitles: () => void;
+  setShowSubtitlesModal: (show: boolean) => void;
+  setSelectedSubtitleTrack: (trackId: string) => void;
+  setAvailableSubtitleTracks: (tracks: SubtitleTrackInfo[]) => void;
 
   setAudioDelay: (delay: number) => void;
 
@@ -252,6 +258,9 @@ export const usePlayerStore = create<PlayerStore>()(
       subtitleDelay: 0,
       currentSubtitle: null,
       showSubtitles: true,
+      showSubtitlesModal: false,
+      selectedSubtitleTrack: 'none',
+      availableSubtitleTracks: [],
 
       audioDelay: 0,
 
@@ -462,11 +471,23 @@ export const usePlayerStore = create<PlayerStore>()(
       setShowShortcuts: (show) => set({ showShortcuts: show }),
       setControlsVisible: (visible) => set({ controlsVisible: visible }),
 
-      setSubtitles: (subtitles) => set({ subtitles }),
+      setSubtitles: (subtitles) => set({
+        subtitles,
+        showSubtitles: subtitles.length > 0,
+        selectedSubtitleTrack: subtitles.length > 0 ? 'external' : 'none'
+      }),
       setSubtitleDelay: (delay) => set({ subtitleDelay: delay }),
       setCurrentSubtitle: (subtitle) => set({ currentSubtitle: subtitle }),
-      clearSubtitles: () => set({ subtitles: [], currentSubtitle: null }),
-      toggleSubtitles: () => set((state) => ({ showSubtitles: !state.showSubtitles })),
+      clearSubtitles: () => set({ subtitles: [], currentSubtitle: null, selectedSubtitleTrack: 'none' }),
+      toggleSubtitles: () => set((state) => {
+        const nextShow = !state.showSubtitles;
+        return { showSubtitles: nextShow };
+      }),
+      setShowSubtitlesModal: (show) => set({ showSubtitlesModal: show }),
+      setSelectedSubtitleTrack: (trackId) => {
+        set({ selectedSubtitleTrack: trackId, showSubtitles: trackId !== 'none' });
+      },
+      setAvailableSubtitleTracks: (tracks) => set({ availableSubtitleTracks: tracks }),
 
       setAudioDelay: (delay) => set({ audioDelay: delay }),
 

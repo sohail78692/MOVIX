@@ -40,6 +40,7 @@ export function useKeyboardShortcuts(videoRef: React.RefObject<HTMLVideoElement 
     setShowAudioTracks,
     setShowSleepTimer,
     toggleSubtitles,
+    setShowSubtitlesModal,
   } = usePlayerStore();
 
   // Refs for speed gesture (press-and-hold)
@@ -351,8 +352,7 @@ export function useKeyboardShortcuts(videoRef: React.RefObject<HTMLVideoElement 
 
         // Subtitles
         case 'c':
-          toggleSubtitles();
-          showOSD(usePlayerStore.getState().showSubtitles ? 'Subtitles: On' : 'Subtitles: Off');
+          setShowSubtitlesModal(true);
           break;
 
         case 'g':
@@ -431,6 +431,7 @@ export function useKeyboardShortcuts(videoRef: React.RefObject<HTMLVideoElement 
       setShowAudioTracks,
       setShowSleepTimer,
       toggleSubtitles,
+      setShowSubtitlesModal,
     ]
   );
 

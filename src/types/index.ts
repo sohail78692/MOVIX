@@ -21,6 +21,14 @@ export interface SubtitleTrack {
   subtitles: Subtitle[];
 }
 
+export interface SubtitleTrackInfo {
+  id: string;
+  label: string;
+  language?: string;
+  kind?: string;
+  isExternal?: boolean;
+}
+
 export interface AudioTrack {
   id: number;
   label: string;

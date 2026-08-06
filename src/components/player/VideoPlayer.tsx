@@ -52,6 +52,8 @@ export function VideoPlayer() {
     showOSD,
     setAudioTracks,
     selectedAudioTrack,
+    setAvailableSubtitleTracks,
+    selectedSubtitleTrack,
     sleepTimerEndTime,
     clearSleepTimer,
     isLocked,
@@ -177,10 +179,9 @@ export function VideoPlayer() {
     video.src = currentMedia.url;
     video.load();
 
-    // Detect audio tracks
+    // Detect audio and text tracks
     const handleLoadedMetadata = () => {
-      // Note: audioTracks API is not universally supported
-      // It works in Chrome/Edge but not in Firefox/Safari
+      // Audio tracks
       const videoElement = video as any;
       if (videoElement.audioTracks && videoElement.audioTracks.length > 0) {
         const tracks = Array.from(videoElement.audioTracks).map((track: any, index: number) => ({
@@ -191,6 +192,19 @@ export function VideoPlayer() {
         setAudioTracks(tracks);
       } else {
         setAudioTracks([]);
+      }
+
+      // Text/Subtitle tracks
+      if (video.textTracks && video.textTracks.length > 0) {
+        const textTracks = Array.from(video.textTracks).map((track: TextTrack, index: number) => ({
+          id: String(index),
+          label: track.label || `Subtitle Track ${index + 1}`,
+          language: track.language || undefined,
+          kind: track.kind || 'subtitles',
+        }));
+        setAvailableSubtitleTracks(textTracks);
+      } else {
+        setAvailableSubtitleTracks([]);
       }
     };
 
@@ -221,21 +235,39 @@ export function VideoPlayer() {
       video.removeEventListener('loadedmetadata', handleLoadedMetadata);
       video.removeEventListener('canplay', handleCanPlay);
     };
-  }, [currentMedia, settings.autoPlay, settings.rememberPosition, getPlaybackPosition, showOSD, setAudioTracks]);
+  }, [currentMedia, settings.autoPlay, settings.rememberPosition, getPlaybackPosition, showOSD, setAudioTracks, setAvailableSubtitleTracks]);
 
-  // Audio track switching
+  // Audio track switching & disabling
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    const videoElement = video as any;
-    if (!videoElement.audioTracks || videoElement.audioTracks.length === 0) return;
+    if (selectedAudioTrack === -1) {
+      video.muted = true;
+    } else {
+      video.muted = isMuted;
+      const videoElement = video as any;
+      if (videoElement.audioTracks && videoElement.audioTracks.length > 0) {
+        Array.from(videoElement.audioTracks).forEach((track: any, index: number) => {
+          track.enabled = index === selectedAudioTrack;
+        });
+      }
+    }
+  }, [selectedAudioTrack, isMuted]);
 
-    // Enable the selected track and disable others
-    Array.from(videoElement.audioTracks).forEach((track: any, index: number) => {
-      track.enabled = index === selectedAudioTrack;
+  // Subtitle track switching
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !video.textTracks) return;
+
+    Array.from(video.textTracks).forEach((track: TextTrack, index: number) => {
+      if (selectedSubtitleTrack === String(index)) {
+        track.mode = 'showing';
+      } else {
+        track.mode = 'disabled';
+      }
     });
-  }, [selectedAudioTrack]);
+  }, [selectedSubtitleTrack]);
 
   // Sleep timer
   useEffect(() => {

@@ -9,6 +9,7 @@ import { RecentFilesModal } from '@/components/modals/RecentFilesModal';
 import { EqualizerModal } from '@/components/modals/EqualizerModal';
 import { ChaptersModal } from '@/components/modals/ChaptersModal';
 import { AudioTracksModal } from '@/components/modals/AudioTracksModal';
+import { SubtitlesModal } from '@/components/modals/SubtitlesModal';
 import { SleepTimerModal } from '@/components/modals/SleepTimerModal';
 
 export default function Home() {
@@ -28,6 +29,7 @@ export default function Home() {
       <EqualizerModal />
       <ChaptersModal />
       <AudioTracksModal />
+      <SubtitlesModal />
       <SleepTimerModal />
     </main>
   );
