@@ -9,6 +9,7 @@ import { useAudioEqualizer } from '@/hooks/useAudioEqualizer';
 import { getSubtitleAtTime } from '@/utils/subtitleParser';
 import { isMediaFile, isSubtitleFile, cn } from '@/utils/helpers';
 import { parseSubtitleFile } from '@/utils/subtitleParser';
+import { parseMediaFileTracks } from '@/utils/mediaParser';
 import { Controls } from './Controls';
 import { OSD } from './OSD';
 
@@ -181,32 +182,40 @@ export function VideoPlayer() {
 
     // Detect audio and text tracks
     const handleLoadedMetadata = () => {
-      // Audio tracks
+      // Audio tracks from HTML5 element
       const videoElement = video as any;
       if (videoElement.audioTracks && videoElement.audioTracks.length > 0) {
         const tracks = Array.from(videoElement.audioTracks).map((track: any, index: number) => ({
           id: index,
-          label: track.label || `Audio Track ${index + 1}`,
+          label: track.label || `Audio Track ${index + 1} (${track.language || 'Stereo'})`,
           language: track.language || undefined,
         }));
         setAudioTracks(tracks);
-      } else {
-        setAudioTracks([]);
       }
 
-      // Text/Subtitle tracks
+      // Text/Subtitle tracks from HTML5 element
       if (video.textTracks && video.textTracks.length > 0) {
         const textTracks = Array.from(video.textTracks).map((track: TextTrack, index: number) => ({
           id: String(index),
-          label: track.label || `Subtitle Track ${index + 1}`,
+          label: track.label || `Subtitle Track ${index + 1} (${track.language || 'Embedded'})`,
           language: track.language || undefined,
           kind: track.kind || 'subtitles',
         }));
         setAvailableSubtitleTracks(textTracks);
-      } else {
-        setAvailableSubtitleTracks([]);
       }
     };
+
+    // Extract embedded tracks directly from file binary container (MKV/EBML / MP4)
+    if (currentMedia.file) {
+      parseMediaFileTracks(currentMedia.file).then((extracted) => {
+        if (extracted.audioTracks.length > 0) {
+          setAudioTracks(extracted.audioTracks);
+        }
+        if (extracted.subtitleTracks.length > 0) {
+          setAvailableSubtitleTracks(extracted.subtitleTracks);
+        }
+      });
+    }
 
     // Resume playback position once video is ready
     const handleCanPlay = () => {
