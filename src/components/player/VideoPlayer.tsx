@@ -37,6 +37,7 @@ export function VideoPlayer() {
     setSubtitles,
     setCurrentSubtitle,
     currentSubtitle,
+    showSubtitles,
     effects,
     aspectRatio,
     addToPlaylist,
@@ -430,7 +431,7 @@ export function VideoPlayer() {
 
       {/* Subtitles */}
       <AnimatePresence>
-        {currentSubtitle && (
+        {currentSubtitle && showSubtitles && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { MediaFile, Subtitle, VideoEffects, Settings, AspectRatio, RecentFile, EqualizerState, Chapter, AudioTrack } from '@/types';
-import { generateId, shuffleArray } from '@/utils/helpers';
+import { generateId, shuffleArray, isVideoFile } from '@/utils/helpers';
 
 interface PlayerStore {
   // Media
@@ -26,6 +26,7 @@ interface PlayerStore {
   isPiP: boolean;
   showPlaylist: boolean;
   showSettings: boolean;
+  settingsTab: string;
   showEqualizer: boolean;
   showEffects: boolean;
   showMediaInfo: boolean;
@@ -36,6 +37,7 @@ interface PlayerStore {
   subtitles: Subtitle[];
   subtitleDelay: number;
   currentSubtitle: Subtitle | null;
+  showSubtitles: boolean;
 
   // Audio
   audioDelay: number;
@@ -105,7 +107,8 @@ interface PlayerStore {
   setFullscreen: (fullscreen: boolean) => void;
   setPiP: (pip: boolean) => void;
   setShowPlaylist: (show: boolean) => void;
-  setShowSettings: (show: boolean) => void;
+  setShowSettings: (show: boolean, tab?: string) => void;
+  setSettingsTab: (tab: string) => void;
   setShowEqualizer: (show: boolean) => void;
   setShowEffects: (show: boolean) => void;
   setShowMediaInfo: (show: boolean) => void;
@@ -116,6 +119,7 @@ interface PlayerStore {
   setSubtitleDelay: (delay: number) => void;
   setCurrentSubtitle: (subtitle: Subtitle | null) => void;
   clearSubtitles: () => void;
+  toggleSubtitles: () => void;
 
   setAudioDelay: (delay: number) => void;
 
@@ -235,6 +239,7 @@ export const usePlayerStore = create<PlayerStore>()(
       isPiP: false,
       showPlaylist: false,
       showSettings: false,
+      settingsTab: 'general',
       showEqualizer: false,
       showEffects: false,
       showMediaInfo: false,
@@ -246,6 +251,7 @@ export const usePlayerStore = create<PlayerStore>()(
       subtitles: [],
       subtitleDelay: 0,
       currentSubtitle: null,
+      showSubtitles: true,
 
       audioDelay: 0,
 
@@ -448,7 +454,8 @@ export const usePlayerStore = create<PlayerStore>()(
       setFullscreen: (fullscreen) => set({ isFullscreen: fullscreen }),
       setPiP: (pip) => set({ isPiP: pip }),
       setShowPlaylist: (show) => set({ showPlaylist: show }),
-      setShowSettings: (show) => set({ showSettings: show }),
+      setShowSettings: (show, tab) => set({ showSettings: show, ...(tab ? { settingsTab: tab } : {}) }),
+      setSettingsTab: (tab) => set({ settingsTab: tab }),
       setShowEqualizer: (show) => set({ showEqualizer: show }),
       setShowEffects: (show) => set({ showEffects: show }),
       setShowMediaInfo: (show) => set({ showMediaInfo: show }),
@@ -459,6 +466,7 @@ export const usePlayerStore = create<PlayerStore>()(
       setSubtitleDelay: (delay) => set({ subtitleDelay: delay }),
       setCurrentSubtitle: (subtitle) => set({ currentSubtitle: subtitle }),
       clearSubtitles: () => set({ subtitles: [], currentSubtitle: null }),
+      toggleSubtitles: () => set((state) => ({ showSubtitles: !state.showSubtitles })),
 
       setAudioDelay: (delay) => set({ audioDelay: delay }),
 
@@ -714,8 +722,7 @@ export const usePlayerStore = create<PlayerStore>()(
 
 // Helper function to add files to playlist
 export function createMediaFile(file: File): MediaFile {
-  const isVideo = file.type.startsWith('video/') ||
-    ['mkv', 'avi', 'mov', 'wmv', 'flv'].some(ext => file.name.toLowerCase().endsWith(ext));
+  const isVideo = file.type.startsWith('video/') || isVideoFile(file.name);
 
   return {
     id: generateId(),

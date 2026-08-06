@@ -10,24 +10,53 @@ import {
   Sun,
   Moon,
   Laptop,
+  Upload,
+  Trash2,
+  Plus,
+  Minus,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { Modal } from '@/components/ui/Modal';
 import { Slider } from '@/components/ui/Slider';
 import { cn } from '@/utils/helpers';
+import { parseSubtitleFile } from '@/utils/subtitleParser';
 
 export function SettingsModal() {
+  const subtitleInputRef = React.useRef<HTMLInputElement>(null);
+
   const {
     showSettings,
     setShowSettings,
+    settingsTab,
+    setSettingsTab,
     settings,
     updateSettings,
     effects,
     setEffects,
     resetEffects,
+    subtitles,
+    setSubtitles,
+    clearSubtitles,
+    subtitleDelay,
+    setSubtitleDelay,
+    showSubtitles,
+    toggleSubtitles,
   } = usePlayerStore();
 
-  const [activeTab, setActiveTab] = React.useState('general');
+  const [activeTab, setActiveTab] = React.useState(settingsTab || 'general');
+
+  React.useEffect(() => {
+    if (showSettings && settingsTab) {
+      setActiveTab(settingsTab);
+    }
+  }, [showSettings, settingsTab]);
+
+  const handleTabChange = (tabId: string) => {
+    setActiveTab(tabId);
+    setSettingsTab(tabId);
+  };
 
   const tabs = [
     { id: 'general', label: 'General', icon: Settings },
@@ -50,7 +79,7 @@ export function SettingsModal() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleTabChange(tab.id)}
               className={cn(
                 'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium',
                 'transition-colors text-left',
@@ -269,6 +298,98 @@ export function SettingsModal() {
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Subtitle Settings</h3>
 
               <div className="space-y-6">
+                {/* Load & Clear Subtitles */}
+                <div className="p-4 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">
+                        {subtitles.length > 0 ? `${subtitles.length} Subtitle Cues Loaded` : 'No Subtitles Loaded'}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-white/40">Supports .srt, .vtt, .ass, .ssa, .sub</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => subtitleInputRef.current?.click()}
+                        className="flex items-center gap-2 px-3 py-1.5 bg-primary-500 hover:bg-primary-600 rounded-lg text-white text-xs font-medium transition-colors"
+                      >
+                        <Upload className="w-4 h-4" />
+                        Load File
+                      </button>
+                      {subtitles.length > 0 && (
+                        <button
+                          onClick={clearSubtitles}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-lg text-red-500 text-xs font-medium transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    ref={subtitleInputRef}
+                    type="file"
+                    accept=".srt,.vtt,.ass,.ssa,.sub"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const parsed = await parseSubtitleFile(file);
+                        setSubtitles(parsed);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+
+                {/* Subtitle Visibility Toggle */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">Show Subtitles</p>
+                    <p className="text-xs text-gray-500 dark:text-white/40">Toggle subtitle display on video (Key: C)</p>
+                  </div>
+                  <button
+                    onClick={toggleSubtitles}
+                    className={cn(
+                      'w-12 h-6 rounded-full transition-colors relative',
+                      showSubtitles ? 'bg-primary-500' : 'bg-gray-300 dark:bg-white/20'
+                    )}
+                  >
+                    <motion.div
+                      animate={{ x: showSubtitles ? 24 : 2 }}
+                      className="absolute top-1 w-4 h-4 bg-white rounded-full shadow"
+                    />
+                  </button>
+                </div>
+
+                {/* Subtitle Delay */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">Subtitle Sync Offset</p>
+                    <p className="text-xs text-gray-500 dark:text-white/40">Current offset: {subtitleDelay} ms (Keys: G / H)</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setSubtitleDelay(subtitleDelay - 50)}
+                      className="p-1.5 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 rounded-lg text-gray-900 dark:text-white text-xs"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setSubtitleDelay(0)}
+                      className="px-2 py-1 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 rounded-lg text-gray-900 dark:text-white text-xs font-mono"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      onClick={() => setSubtitleDelay(subtitleDelay + 50)}
+                      className="p-1.5 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 rounded-lg text-gray-900 dark:text-white text-xs"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
                 {/* Subtitle Size */}
                 <div>
                   <p className="text-sm font-medium text-gray-900 dark:text-white mb-3">Subtitle Size</p>

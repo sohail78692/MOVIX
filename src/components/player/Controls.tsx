@@ -320,9 +320,9 @@ export function Controls({ videoRef, containerRef }: ControlsProps) {
               {/* Right Controls */}
               <div className="flex items-center gap-1">
                 {/* Subtitles */}
-                <Tooltip content="Subtitles">
+                <Tooltip content="Subtitles (C)">
                   <button
-                    onClick={() => { }}
+                    onClick={() => setShowSettings(true, 'subtitles')}
                     className={cn(
                       'p-2 rounded-lg hover:bg-white/10 transition-colors hidden sm:block',
                       subtitles.length > 0 && 'text-primary-500'
