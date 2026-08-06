@@ -93,12 +93,34 @@ export function VideoPlayer() {
       }
 
       // Update subtitle
-      if (subtitles.length > 0) {
+      if (!showSubtitles || selectedSubtitleTrack === 'none') {
+        setCurrentSubtitle(null);
+      } else if (subtitles.length > 0) {
         const currentSub = getSubtitleAtTime(
           subtitles,
           video.currentTime + subtitleDelay / 1000
         );
         setCurrentSubtitle(currentSub);
+      } else if (video.textTracks && video.textTracks.length > 0) {
+        let activeText = '';
+        Array.from(video.textTracks).forEach((track: TextTrack) => {
+          if (track.mode === 'showing' && track.activeCues && track.activeCues.length > 0) {
+            const cue = track.activeCues[0] as VTTCue;
+            if (cue && cue.text) {
+              activeText = cue.text;
+            }
+          }
+        });
+
+        if (activeText) {
+          setCurrentSubtitle({
+            startTime: video.currentTime,
+            endTime: video.currentTime + 1,
+            text: activeText,
+          });
+        } else {
+          setCurrentSubtitle(null);
+        }
       }
 
       // Save playback position periodically (every 5 seconds)
@@ -269,14 +291,21 @@ export function VideoPlayer() {
     const video = videoRef.current;
     if (!video || !video.textTracks) return;
 
+    if (!showSubtitles || selectedSubtitleTrack === 'none') {
+      Array.from(video.textTracks).forEach((track: TextTrack) => {
+        track.mode = 'disabled';
+      });
+      return;
+    }
+
     Array.from(video.textTracks).forEach((track: TextTrack, index: number) => {
-      if (selectedSubtitleTrack === String(index)) {
+      if (selectedSubtitleTrack === String(index) || selectedSubtitleTrack === `mkv-sub-${index + 1}`) {
         track.mode = 'showing';
       } else {
         track.mode = 'disabled';
       }
     });
-  }, [selectedSubtitleTrack]);
+  }, [selectedSubtitleTrack, showSubtitles]);
 
   // Sleep timer
   useEffect(() => {

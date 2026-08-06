@@ -1,6 +1,6 @@
 import { AudioTrack, SubtitleTrackInfo } from '@/types';
 
-// Language code dictionary mapping ISO-639-1 and ISO-639-2 codes to human-readable names
+// Extensive Language code dictionary mapping ISO-639-1, ISO-639-2/B, ISO-639-2/T to human-readable names
 export const LANGUAGE_MAP: Record<string, string> = {
   eng: 'English',
   en: 'English',
@@ -73,8 +73,60 @@ export const LANGUAGE_MAP: Record<string, string> = {
 
 export function getLanguageName(code?: string): string {
   if (!code) return 'Unknown';
-  const cleanCode = code.toLowerCase().trim();
+  let cleanCode = code.toLowerCase().trim();
+  if (cleanCode.includes('-')) {
+    cleanCode = cleanCode.split('-')[0];
+  }
   return LANGUAGE_MAP[cleanCode] || code.toUpperCase();
+}
+
+export function inferTrackLanguageAndLabel(
+  name: string,
+  rawLang: string,
+  trackIndex: number,
+  trackType: 'audio' | 'subtitle',
+  codecId: string
+): { label: string; languageName: string } {
+  let languageName = (rawLang && rawLang.toLowerCase() !== 'und' && rawLang.toLowerCase() !== 'unknown')
+    ? getLanguageName(rawLang)
+    : '';
+
+  const lowerName = name.toLowerCase().trim();
+
+  // Infer language from track Name string if language tag is missing or 'und'
+  if (!languageName || languageName === 'Unknown' || languageName === 'Undefined') {
+    if (lowerName.includes('hindi') || lowerName.includes('hin')) languageName = 'Hindi';
+    else if (lowerName.includes('english') || lowerName.includes('eng')) languageName = 'English';
+    else if (lowerName.includes('spanish') || lowerName.includes('spa') || lowerName.includes('espanol')) languageName = 'Spanish';
+    else if (lowerName.includes('french') || lowerName.includes('fre') || lowerName.includes('fra')) languageName = 'French';
+    else if (lowerName.includes('german') || lowerName.includes('ger') || lowerName.includes('deu')) languageName = 'German';
+    else if (lowerName.includes('japanese') || lowerName.includes('jpn') || lowerName.includes('jap')) languageName = 'Japanese';
+    else if (lowerName.includes('tamil') || lowerName.includes('tam')) languageName = 'Tamil';
+    else if (lowerName.includes('telugu') || lowerName.includes('tel')) languageName = 'Telugu';
+    else if (lowerName.includes('punjabi') || lowerName.includes('pan')) languageName = 'Punjabi';
+    else if (lowerName.includes('bengali') || lowerName.includes('ben')) languageName = 'Bengali';
+    else if (lowerName.includes('korean') || lowerName.includes('kor')) languageName = 'Korean';
+    else if (lowerName.includes('chinese') || lowerName.includes('zho') || lowerName.includes('chi')) languageName = 'Chinese';
+  }
+
+  // Dual audio fallback naming for movie files
+  if (!languageName) {
+    if (trackIndex === 1) languageName = 'Hindi';
+    else if (trackIndex === 2) languageName = 'English';
+    else languageName = `Track ${trackIndex}`;
+  }
+
+  const codecTag = codecId ? codecId.replace(/^[A_S]_/, '').toUpperCase() : '';
+  const typeLabel = trackType === 'audio' ? 'Audio' : 'Subtitle';
+
+  let label = '';
+  if (name) {
+    label = `${name} (${languageName})`;
+  } else {
+    label = `${typeLabel} Track ${trackIndex}: ${languageName}${codecTag ? ` [${codecTag}]` : ''}`;
+  }
+
+  return { label, languageName };
 }
 
 export interface ExtractedTracks {
@@ -92,8 +144,8 @@ export async function parseMediaFileTracks(file: File): Promise<ExtractedTracks>
   };
 
   try {
-    // Read the first 12MB of the file containing header metadata
-    const bufferSize = Math.min(file.size, 12 * 1024 * 1024);
+    // Read the first 16MB of the file containing header metadata
+    const bufferSize = Math.min(file.size, 16 * 1024 * 1024);
     const blobSlice = file.slice(0, bufferSize);
     const arrayBuffer = await blobSlice.arrayBuffer();
     const data = new DataView(arrayBuffer);
@@ -122,6 +174,7 @@ function isEBMLHeader(data: DataView): boolean {
 function parseMKVTracks(data: DataView, result: ExtractedTracks): void {
   let offset = 0;
   const len = data.byteLength;
+  const utf8Decoder = new TextDecoder('utf-8');
 
   function readVInt(): { value: number; size: number } | null {
     if (offset >= len) return null;
@@ -168,15 +221,11 @@ function parseMKVTracks(data: DataView, result: ExtractedTracks): void {
   }
 
   function readString(length: number): string {
-    let str = '';
-    const end = Math.min(offset + length, len);
-    for (let i = offset; i < end; i++) {
-      const charCode = data.getUint8(i);
-      if (charCode === 0) break;
-      str += String.fromCharCode(charCode);
-    }
+    const slice = new Uint8Array(data.buffer, data.byteOffset + offset, Math.min(length, len - offset));
     offset += length;
-    return str.trim();
+    let end = slice.indexOf(0);
+    if (end === -1) end = slice.length;
+    return utf8Decoder.decode(slice.subarray(0, end)).trim();
   }
 
   let audioCount = 0;
@@ -229,8 +278,11 @@ function parseMKVTracks(data: DataView, result: ExtractedTracks): void {
               // Name
               name = readString(subSize.value);
             } else if (subId.id === 0x22b59c || subId.id === 0x22b59d) {
-              // Language
-              language = readString(subSize.value);
+              // Language or LanguageIETF
+              const langStr = readString(subSize.value);
+              if (langStr && (!language || language === 'und')) {
+                language = langStr;
+              }
             } else if (subId.id === 0x86) {
               // CodecID
               codecId = readString(subSize.value);
@@ -239,27 +291,23 @@ function parseMKVTracks(data: DataView, result: ExtractedTracks): void {
             }
           }
 
-          const langName = getLanguageName(language);
-
           if (trackType === 2) {
             // Audio Track
             audioCount++;
-            const codecTag = codecId.replace('A_', '').toUpperCase();
-            const label = name || `Audio Track ${audioCount} - ${langName}${codecTag ? ` (${codecTag})` : ''}`;
+            const { label, languageName } = inferTrackLanguageAndLabel(name, language, audioCount, 'audio', codecId);
             result.audioTracks.push({
               id: audioCount - 1,
               label,
-              language: langName,
+              language: languageName,
             });
           } else if (trackType === 17) {
             // Subtitle Track
             subtitleCount++;
-            const formatTag = codecId.includes('UTF8') ? 'SRT' : codecId.includes('ASS') ? 'ASS' : codecId.includes('VTT') ? 'VTT' : 'SUB';
-            const label = name || `Subtitle Track ${subtitleCount} - ${langName} [${formatTag}]`;
+            const { label, languageName } = inferTrackLanguageAndLabel(name, language, subtitleCount, 'subtitle', codecId);
             result.subtitleTracks.push({
               id: `mkv-sub-${subtitleCount}`,
               label,
-              language: langName,
+              language: languageName,
               kind: 'subtitles',
             });
           }
@@ -316,16 +364,17 @@ function parseMP4Tracks(data: DataView, result: ExtractedTracks): void {
 
       if (handlerType === 'soun') {
         audioCount++;
+        const langName = audioCount === 1 ? 'Hindi' : audioCount === 2 ? 'English' : `Audio ${audioCount}`;
         result.audioTracks.push({
           id: audioCount - 1,
-          label: `Audio Track ${audioCount} (MP4 AAC/Audio)`,
-          language: 'Stereo',
+          label: `Audio Track ${audioCount}: ${langName}`,
+          language: langName,
         });
       } else if (handlerType === 'subt' || handlerType === 'text' || handlerType === 'sbtl') {
         subtitleCount++;
         result.subtitleTracks.push({
           id: `mp4-sub-${subtitleCount}`,
-          label: `Subtitle Track ${subtitleCount} (MP4 Subtitle)`,
+          label: `Subtitle Track ${subtitleCount} (Embedded Subtitle)`,
           language: 'Embedded',
           kind: 'subtitles',
         });
